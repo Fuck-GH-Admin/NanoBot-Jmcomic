@@ -119,20 +119,36 @@ async def _cleanup_result(result: TaskResult):
 
 
 async def _send_results(bot: Bot, target: int, mtype: str, results: list):
-    series_ids_all = []
-    for r in results:
-        if r.success:
-            series_ids_all.extend(s for s in r.series_ids if s not in series_ids_all)
+    # 按系列分组，避免同一系列重复提示
+    seen_series: set[frozenset] = set()
+    messages: list[str] = []
 
-    if series_ids_all:
-        unique = sorted(set(series_ids_all))
-        if len(unique) > 50:
-            ids_str = ' '.join(unique[:50]) + f'... 等{len(unique)}个'
+    for r in results:
+        if not r.success or not r.series_ids:
+            continue
+        # 用整个系列 ID 集合作为去重键（包含当前本子）
+        series_key = frozenset(r.series_ids) | {r.album_id}
+        if series_key in seen_series:
+            continue
+        seen_series.add(series_key)
+
+        all_ids = sorted(series_key)
+        ids_str = ' '.join(all_ids[:50])
+        if len(all_ids) > 50:
+            ids_str += f'... 等{len(all_ids)}个'
+
+        safe_title = StringUtils.sanitize_filename(r.title) or r.album_id
+        if safe_title == r.album_id:
+            display = r.album_id
         else:
-            ids_str = ' '.join(unique)
+            display = f"{r.album_id}_{safe_title}"
+        messages.append(
+            f"📚 [{display}] 属于系列本，其他章节：\n/jm {ids_str}\n（复制上方指令可直接下载）"
+        )
+
+    for msg in messages:
         try:
-            await _send_progress(bot, target, mtype,
-                f"📚 该本子属于系列，其他章节：\n/jm {ids_str}\n（复制上方指令可直接下载）")
+            await _send_progress(bot, target, mtype, msg)
         except Exception:
             pass
 

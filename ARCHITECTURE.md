@@ -79,7 +79,16 @@ NanoBot-Jmcomic 是一个基于 NoneBot2 + jmcomic 的 QQ 机器人，专注于�
 
 #### PermissionService
 
-`services/permission_service.py` 权限管理。超级用户从 NoneBot2 配置读取（`.env` 的 `SUPERUSERS`），群聊不限制，私聊开放所有用户。
+`services/permission_service.py` 权限管理。超级用户从 NoneBot2 配置读取（`.env` 的 `SUPERUSERS`），群聊不限制（或按白名单），私聊空白名单时默认放行所有好友。
+
+### 发送与文件名安全
+
+`matchers/group_chat.py` 中的 `_upload_file` 负责文件名处理和上传：
+
+1. **文件名生成**：`{ID}_{safe_title}.pdf`，标题为空时回退为 `{ID}.pdf`
+2. **截断与过滤**：标题截断到50字符，仅保留字母/数字/中文/日文/基本符号
+3. **重试机制**：上传失败时最多重试2次，超时按文件大小动态计算
+4. **失败通知**：`send_and_clean` 捕获 `_upload_file` 异常，向用户发送 `❌ [ID] 发送失败` 提示
 
 ### Repository 层 — 文件抽象
 

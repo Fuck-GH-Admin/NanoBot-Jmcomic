@@ -71,14 +71,9 @@ async def handle_group_chat(
             await group_chat.finish("彩蛋触发失败，请稍后重试")
         return
 
-    # 搜索 /jmsearch 或 /jms
+    # 搜索 /jmsearch 或 /jms（不限流：搜索只是查询，不消耗下载资源）
     keyword = parse_search_keyword(text)
     if keyword:
-        if not rate_limiter.check(user_id):
-            await group_chat.finish(
-                f"⏳ 操作过于频繁，请 {rate_limiter.remaining(user_id)} 秒后重试"
-            )
-            return
         await send_srv.handle_search_and_send(
             bot, event.group_id, "group", keyword, get_search_srv()
         )

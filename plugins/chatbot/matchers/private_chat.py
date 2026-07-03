@@ -50,14 +50,9 @@ async def handle_private(
         await private_chat.finish(help_text())
         return
 
-    # 搜索
+    # 搜索（不限流：搜索只是查询，不消耗下载资源）
     keyword = parse_search_keyword(text)
     if keyword:
-        if not rate_limiter.check(user_id):
-            await private_chat.finish(
-                f"⏳ 操作过于频繁，请 {rate_limiter.remaining(user_id)} 秒后重试"
-            )
-            return
         await send_srv.handle_search_and_send(
             bot, event.user_id, "private", keyword, get_search_srv()
         )

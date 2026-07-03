@@ -57,7 +57,10 @@ async def handle_private(bot: Bot, event: PrivateMessageEvent, text: str = Event
             if not check_rate_limit(user_id_str):
                 sec = rate_remaining(user_id_str)
                 await private_chat.finish(f"⏳ 操作过于频繁，请 {sec} 秒后重试")
-            await private_chat.send(f"⏳ [私聊] 正在调度下载任务: {ids}")
+            try:
+                await private_chat.send(f"⏳ [私聊] 正在调度下载任务: {ids}")
+            except Exception:
+                pass
             try:
                 results = await _run_download_with_progress(bot, user_id, "private",
                     lambda p: _send_progress(bot, user_id, "private", p), ids=ids)

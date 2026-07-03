@@ -67,7 +67,10 @@ async def handle_group_chat(bot: Bot, event: GroupMessageEvent, text: str = Even
             if not check_rate_limit(user_id):
                 sec = rate_remaining(user_id)
                 await group_chat.finish(f"⏳ 操作过于频繁，请 {sec} 秒后重试")
-            await group_chat.send(f"⏳ 正在调度下载任务: {ids}")
+            try:
+                await group_chat.send(f"⏳ 正在调度下载任务: {ids}")
+            except Exception:
+                pass  # 发送超时，继续执行
             try:
                 results = await _run_download_with_progress(bot, group_id, "group",
                     lambda p: _send_progress(bot, group_id, "group", p), ids=ids)

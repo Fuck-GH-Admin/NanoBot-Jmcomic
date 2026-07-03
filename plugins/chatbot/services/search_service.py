@@ -2,6 +2,9 @@
 
 支持通用 / 作者 / 标签 三种搜索类型；
 搜索结果按相关性评分排序（接入 StringUtils.relevance_score）。
+
+jmcomic 客户端创建：option.new_jm_client()（按 option.yml 的 impl 选择具体实现）。
+搜索返回 JmSearchPage，通过 iter_id_title_tag() 获取 (id, title, tags)。
 """
 from pathlib import Path
 from typing import List, Tuple
@@ -21,9 +24,9 @@ class SearchService:
         """执行搜索。
 
         search_type:
-          - ""      通用搜索
-          - "author" 按作者
-          - "tag"    按标签
+          - ""      通用搜索（search_site）
+          - "author" 按作者（search_author）
+          - "tag"    按标签（search_tag）
         返回按相关性评分排序的结果列表，最多 search_max_results 条。
         """
         if not keyword.strip():
@@ -32,26 +35,31 @@ class SearchService:
             import jmcomic
 
             option = JmOptionCache.get_option(Path(plugin_config.jm_option_path))
-            client = jmcomic.JmApiClient(option)
+            client = option.new_jm_client()
 
             if search_type == "author":
-                raw = client.search_author(keyword)
+                page = client.search_author(keyword)
             elif search_type == "tag":
-                raw = client.search_tag(keyword)
+                page = client.search_tag(keyword)
             else:
-                raw = client.search(keyword)
+                page = client.search_site(keyword)
 
             results: List[SearchResult] = []
-            for album in raw:
-                title = getattr(album, "title", "") or ""
-                author = getattr(album, "author", "") or ""
-                # 评分：标题权重高，作者名也参与匹配（按作者搜索时）
+            for album_id, title, tags in page.iter_id_title_tag():
+                title = title or ""
+                # 按作者搜索时，关键词本身即作者名
+                author = keyword if search_type == "author" else ""
                 score = StringUtils.relevance_score(title, keyword)
-                if search_type == "author":
-                    score = max(score, StringUtils.relevance_score(author, keyword))
+                # 标签匹配也参与评分
+                if search_type == "tag" and tags:
+                    tag_score = max(
+                        (StringUtils.relevance_score(t, keyword) for t in tags),
+                        default=0,
+                    )
+                    score = max(score, tag_score)
                 results.append(
                     SearchResult(
-                        id=str(album.album_id),
+                        id=str(album_id),
                         title=title,
                         author=author,
                         score=score,
@@ -60,7 +68,7 @@ class SearchService:
 
             # 按评分降序排序
             results.sort(key=lambda r: r.score, reverse=True)
-            # 过滤掉评分过低的（仅在有关键词匹配时）
+            # 过滤掉评分过低的
             threshold = plugin_config.search_fuzzy_threshold
             if threshold > 0:
                 results = [r for r in results if r.score >= threshold]

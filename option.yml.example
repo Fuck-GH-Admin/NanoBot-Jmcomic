@@ -33,8 +33,8 @@ client:
   timeout: 30
 
 dir_rule:
-  # 本子保存目录（修改为你的路径）
-  base_dir: D:\你的路径\本子保存目录
+  # jmcomic 原始下载目录（章节图片文件夹，与 books_folder 不同）
+  base_dir: data/jm_downloads
   normalize_zh: true
   rule: Bd / {Aid}_{Pid}_{Pindex}_{Ptitle}
 
@@ -55,7 +55,7 @@ plugins:
   valid: log,debug
   config:
     log_level: INFO
-    # 日志保存路径（修改为你的路径）
-    save_path: D:\你的路径\日志目录
+    # 日志保存路径
+    save_path: data/logs
 
 version: '2.1'

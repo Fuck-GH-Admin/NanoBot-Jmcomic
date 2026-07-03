@@ -1,4 +1,4 @@
-from src.plugins.chatbot.utils.string_utils import StringUtils
+from plugins.chatbot.utils.string_utils import StringUtils
 
 
 class TestCleanText:
@@ -74,18 +74,70 @@ class TestFuzzyMatch:
         assert StringUtils.fuzzy_match("abcdef", "abcxyz", threshold=2) is False
 
 
-class TestContainsAllChars:
-    def test_all_chars_present(self):
-        assert StringUtils.contains_all_chars("hello world", "world") is True
+class TestRelevanceScore:
+    def test_identical_strings_score_100(self):
+        assert StringUtils.relevance_score("hello", "hello") == 100
 
-    def test_missing_char(self):
-        assert StringUtils.contains_all_chars("hello", "xyz") is False
+    def test_empty_returns_zero(self):
+        assert StringUtils.relevance_score("", "hello") == 0
+        assert StringUtils.relevance_score("hello", "") == 0
 
-    def test_empty_text(self):
-        assert StringUtils.contains_all_chars("", "a") is False
+    def test_substring_scores_high(self):
+        score = StringUtils.relevance_score("hello world", "hello")
+        assert 85 <= score <= 99
 
-    def test_empty_keyword(self):
-        assert StringUtils.contains_all_chars("hello", "") is True
+    def test_substring_at_end_scores_lower_than_at_start(self):
+        score_start = StringUtils.relevance_score("hello world", "hello")
+        score_end = StringUtils.relevance_score("hello world", "world")
+        assert score_start > score_end
 
-    def test_order_doesnt_matter(self):
-        assert StringUtils.contains_all_chars("abc", "cba") is True
+    def test_cleaned_substring_match(self):
+        # 清洗后相等
+        score = StringUtils.relevance_score("hello, world!", "helloworld")
+        assert score >= 70
+
+    def test_edit_distance_decreases_score(self):
+        score_close = StringUtils.relevance_score("hello", "hallo")
+        score_far = StringUtils.relevance_score("hello", "xxxxx")
+        assert score_close > score_far
+
+    def test_completely_different_returns_low(self):
+        score = StringUtils.relevance_score("abcdef", "xyz123")
+        assert score < 30
+
+    def test_score_range_0_to_100(self):
+        for a, b in [("a", "b"), ("abc", "abc"), ("", ""), ("test", "tset")]:
+            score = StringUtils.relevance_score(a, b)
+            assert 0 <= score <= 100
+
+
+class TestTopkByScore:
+    def test_returns_sorted_filtered(self):
+        items = [("hello world", 1), ("foo bar", 2), ("hello", 3)]
+        result = StringUtils.topk_by_score(items, "hello", threshold=50)
+        assert len(result) >= 2  # "hello world" 和 "hello" 应该匹配
+        # 第一个应该是完全匹配的 "hello"（score=100）
+        assert result[0][0] == "hello"
+        assert result[0][2] == 100
+
+    def test_empty_keyword_returns_empty(self):
+        items = [("hello", 1)]
+        result = StringUtils.topk_by_score(items, "", threshold=0)
+        assert result == []
+
+    def test_threshold_filters_low_scores(self):
+        items = [("hello", 1), ("xyz", 2)]
+        result = StringUtils.topk_by_score(items, "hello", threshold=90)
+        assert len(result) == 1
+        assert result[0][0] == "hello"
+
+
+class TestSanitizeFilename:
+    def test_removes_invalid_chars(self):
+        assert StringUtils.sanitize_filename('bad:chars/here"') == "badcharshere"
+
+    def test_keeps_chinese(self):
+        assert StringUtils.sanitize_filename("测试_本子") == "测试_本子"
+
+    def test_empty(self):
+        assert StringUtils.sanitize_filename("") == ""

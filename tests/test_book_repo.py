@@ -1,6 +1,6 @@
-import os
 from pathlib import Path
-from src.plugins.chatbot.repositories.book_repo import BookRepository
+
+from plugins.chatbot.repositories.book_repo import BookRepository
 
 
 class TestBookRepository:
@@ -9,100 +9,75 @@ class TestBookRepository:
         assert repo.books_dir.exists()
         assert repo.output_dir.exists()
 
-    def test_get_all_books_empty(self, tmp_path):
+    def test_get_all_books_empty(self, clean_books_dir):
         repo = BookRepository()
         assert repo.get_all_books() == []
 
-    def test_get_all_books_with_files(self):
+    def test_get_all_books_with_files(self, clean_books_dir):
         repo = BookRepository()
-        test_file = repo.books_dir / "test_12345.zip"
-        test_file.write_text("fake content")
+        (repo.books_dir / "test_12345.zip").write_text("fake content")
         books = repo.get_all_books()
         assert len(books) == 1
         assert books[0].name == "test_12345.zip"
 
-    def test_get_all_books_skips_unsupported(self):
+    def test_get_all_books_skips_unsupported(self, clean_books_dir):
+        """SUPPORTED_EXTS 只含 .zip/.pdf，其他后缀应被过滤。"""
         repo = BookRepository()
-        test_file = repo.books_dir / "test.txt"
-        test_file.write_text("fake")
-        test_exe = repo.books_dir / "test.exe"
-        test_exe.write_text("fake")
+        (repo.books_dir / "test.txt").write_text("fake")
+        (repo.books_dir / "test.exe").write_text("fake")
+        (repo.books_dir / "ok.pdf").write_text("fake")
         books = repo.get_all_books()
-        assert "test.txt" in [b.name for b in books]
-        assert "test.exe" not in [b.name for b in books]
+        names = [b.name for b in books]
+        assert "test.txt" not in names
+        assert "test.exe" not in names
+        assert "ok.pdf" in names
 
-    def test_find_book_by_id(self):
+    def test_find_local_zip_by_id(self, clean_books_dir):
+        """按章节 ID 查找本地 ZIP（命名规则 {Aid}_{Pid}_{Pindex}_{Ptitle}）。"""
         repo = BookRepository()
-        test_file = repo.books_dir / "350234_测试本子.zip"
-        test_file.write_text("fake")
-        found = repo.find_book_by_id_or_name("350234")
+        (repo.books_dir / "1205492_1205522_29_系列本.zip").write_text("fake")
+        found = repo.find_local_zip_by_id("1205522")
         assert found is not None
-        assert found.name == "350234_测试本子.zip"
+        assert "1205522" in found.name
 
-    def test_find_book_case_insensitive(self):
+    def test_find_local_zip_by_id_no_collision(self, clean_books_dir):
         repo = BookRepository()
-        test_file = repo.books_dir / "HELLO.zip"
-        test_file.write_text("fake")
-        found = repo.find_book_by_id_or_name("hello")
-        assert found is not None
-
-    def test_find_book_exact_id_without_title(self):
-        repo = BookRepository()
-        f = repo.books_dir / "350234.zip"
-        f.write_text("fake")
-        assert repo.find_book_by_id_or_name("350234") is not None
-
-    def test_find_book_does_not_match_substring(self):
-        repo = BookRepository()
-        (repo.books_dir / "350234_测试本子.zip").write_text("fake")
-        (repo.books_dir / "3502345_其他本子.zip").write_text("fake")
-        found = repo.find_book_by_id_or_name("350234")
+        (repo.books_dir / "350234_测试.zip").write_text("fake")
+        # 3502345 不应被 350234 误匹配（段分隔符保护）
+        (repo.books_dir / "3502345_其他.zip").write_text("fake")
+        found = repo.find_local_zip_by_id("350234")
         assert found is not None
         assert "3502345" not in found.name
 
-    def test_find_book_edge_id_1_does_not_match_all(self):
+    def test_find_local_zip_by_id_not_found(self, clean_books_dir):
         repo = BookRepository()
-        (repo.books_dir / "350234_测试本子.zip").write_text("fake")
-        (repo.books_dir / "12345_其他本子.zip").write_text("fake")
-        assert repo.find_book_by_id_or_name("1") is None
+        assert repo.find_local_zip_by_id("nonexistent") is None
 
-    def test_find_book_not_found(self):
+    def test_zip_save_path(self):
         repo = BookRepository()
-        found = repo.find_book_by_id_or_name("nonexistent")
-        assert found is None
+        path = repo.zip_save_path("350234_测试")
+        assert path.name == "350234_测试.zip"
+        assert path.parent == repo.books_dir
 
-    def test_get_random_book(self):
-        repo = BookRepository()
-        # clean any files left by earlier tests
-        for f in repo.books_dir.iterdir():
-            if f.is_file():
-                f.unlink()
-        assert repo.get_random_book() is None
-        test_file = repo.books_dir / "test.zip"
-        test_file.write_text("fake")
-        assert repo.get_random_book() is not None
-
-    def test_get_pdf_output_path(self):
+    def test_pdf_output_path(self):
         repo = BookRepository()
         source = repo.books_dir / "test.zip"
-        pdf = repo.get_pdf_output_path(source)
+        pdf = repo.pdf_output_path(source)
         assert pdf.name == "test.pdf"
         assert pdf.parent == repo.output_dir
 
-    def test_get_encrypted_output_path(self):
+    def test_encrypted_output_path_has_enc_prefix(self):
         repo = BookRepository()
         source = repo.output_dir / "test.pdf"
-        enc = repo.get_encrypted_output_path(source)
-        assert enc.name == "test_enc.pdf"
+        enc = repo.encrypted_output_path(source)
+        assert enc.name.startswith("enc_")
+        assert enc.name.endswith("_test.pdf")
+        assert enc.parent == repo.output_dir
 
-    def test_get_zip_save_path(self):
+    def test_encrypted_output_path_unique(self):
+        """每次调用生成不同的随机文件名。"""
         repo = BookRepository()
-        path = repo.get_zip_save_path("测试本子 Title")
-        assert "测试本子 Title" in path.name
-        assert path.suffix == ".zip"
-
-    def test_get_zip_save_path_sanitizes(self):
-        repo = BookRepository()
-        path = repo.get_zip_save_path('bad:chars/here"')
-        assert "bad" in path.name
-        assert "/" not in path.name
+        source = repo.output_dir / "test.pdf"
+        enc1 = repo.encrypted_output_path(source)
+        enc2 = repo.encrypted_output_path(source)
+        assert enc1 != enc2

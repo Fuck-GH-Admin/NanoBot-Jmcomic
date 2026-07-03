@@ -12,16 +12,13 @@ app = nonebot.get_asgi()
 driver = nonebot.get_driver()
 driver.register_adapter(OneBotAdapter)
 
-# 4. 加载插件
-# 推荐使用 pyproject.toml 统一管理内置或第三方通用插件
-# nonebot.load_from_toml("pyproject.toml")
-
-# 精确加载核心业务插件，并包裹异常处理
+# 4. 从 pyproject.toml 加载插件（plugin_dirs = ["plugins"]）
+# 等价于 nonebot.load_plugin("plugins.chatbot")，但统一走 TOML 配置
 try:
-    nonebot.load_plugin("src.plugins.chatbot")
-    logger.info("核心业务插件 src.plugins.chatbot 加载成功")
+    nonebot.load_from_toml("pyproject.toml")
+    logger.info("插件加载完成（来自 pyproject.toml [tool.nonebot]）")
 except Exception as e:
-    logger.opt(exception=e).error("核心业务插件加载失败，请检查依赖或语法错误！")
+    logger.opt(exception=e).error("插件加载失败，请检查依赖或语法错误！")
 
 # 5. 本地开发与测试启动入口
 if __name__ == "__main__":

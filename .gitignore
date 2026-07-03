@@ -23,8 +23,13 @@ ENV/
 # NoneBot
 .env.prod
 
-# 临时文件
+# 运行时数据目录
 data/jm_temp/
+data/jm_downloads/
+data/books/
+data/logs/
+
+# 临时文件
 *.tmp
 *.log
 
@@ -32,13 +37,7 @@ data/jm_temp/
 .DS_Store
 Thumbs.db
 
-# 项目特定文件
-src.zip
-src/config - 副本.py
-src/plugins/packed_for_ai1/
-src/plugins/合并.py
-
-# 本地配置（不覆盖）
+# 本地配置（不覆盖，需手动从 .example 复制）
 .env
 config_bot_base.yaml
 option.yml

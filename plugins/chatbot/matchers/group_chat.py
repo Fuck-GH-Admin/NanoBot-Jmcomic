@@ -62,13 +62,14 @@ async def handle_group_chat(
                 bitter_lovebirds=True,
             )
             await send_srv.send_results_summary(bot, event.group_id, "group", results)
-            if any(r.success for r in results):
-                await group_chat.finish("…这何尝不是一种苦命鸳鸯")
-            else:
-                await group_chat.finish()
         except Exception:
             logger.exception("[JM] 彩蛋失败")
             await group_chat.finish("彩蛋触发失败，请稍后重试")
+            return
+        if any(r.success for r in results):
+            await group_chat.finish("…这何尝不是一种苦命鸳鸯")
+        else:
+            await group_chat.finish()
         return
 
     # 搜索 /jmsearch 或 /jms（不限流：搜索只是查询，不消耗下载资源）
@@ -98,10 +99,11 @@ async def handle_group_chat(
                 ids=ids,
             )
             await send_srv.send_results_summary(bot, event.group_id, "group", results)
-            await group_chat.finish()
         except Exception:
             logger.exception("[JM] 下载任务失败")
             await group_chat.finish("下载任务执行失败，请稍后重试或检查网络")
+            return
+        await group_chat.finish()
         return
 
     logger.debug(f"[JM] 忽略非JM消息: {text}")

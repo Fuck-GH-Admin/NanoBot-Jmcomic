@@ -77,10 +77,11 @@ async def handle_private(
                 ids=ids,
             )
             await send_srv.send_results_summary(bot, event.user_id, "private", results)
-            await private_chat.finish()
         except Exception:
             logger.exception("[JM] 私聊下载失败")
             await private_chat.finish("下载任务执行失败，请稍后重试或检查网络")
+            return
+        await private_chat.finish()
         return
 
     # 苦命鸳鸯彩蛋（私聊也支持）
@@ -98,13 +99,14 @@ async def handle_private(
                 bitter_lovebirds=True,
             )
             await send_srv.send_results_summary(bot, event.user_id, "private", results)
-            if any(r.success for r in results):
-                await private_chat.finish("…这何尝不是一种苦命鸳鸯")
-            else:
-                await private_chat.finish()
         except Exception:
             logger.exception("[JM] 私聊彩蛋失败")
             await private_chat.finish("彩蛋触发失败，请稍后重试")
+            return
+        if any(r.success for r in results):
+            await private_chat.finish("…这何尝不是一种苦命鸳鸯")
+        else:
+            await private_chat.finish()
         return
 
     logger.debug(f"[JM] 忽略非JM私聊: {text}")

@@ -102,7 +102,11 @@ async def _run_download_with_progress(
     loop = asyncio.get_running_loop()
     async def send_and_clean(r: TaskResult):
         if r.success and r.file_path:
-            await _upload_file(bot, target, mtype, r)
+            try:
+                await _upload_file(bot, target, mtype, r)
+            except Exception as e:
+                logger.exception(f"[JM] 发送 {r.album_id} 失败")
+                await _send_progress(bot, target, mtype, f"❌ [{r.album_id}] 发送失败: {e}")
             await _cleanup_result(r)
     if bitter_lovebirds:
         return await book_srv.process_bitter_lovebirds(progress=progress_cb, on_result=send_and_clean)
@@ -170,24 +174,28 @@ async def _send_results(bot: Bot, target: int, mtype: str, results: list):
 
 
 async def _upload_file(bot: Bot, target: int, mtype: str, result: TaskResult):
+    import re as _re
     safe_title = StringUtils.sanitize_filename(result.title) or result.album_id
     if safe_title == f"JM_{result.album_id}":
         safe_title = result.album_id
     if safe_title.startswith(f"{result.album_id}_"):
         safe_title = safe_title[len(result.album_id) + 1:]
+    # 截断标题，避免文件名过长
+    safe_title = safe_title[:50]
+    # 只保留字母数字中文和基本符号
+    safe_title = _re.sub(r'[^\w\u4e00-\u9fff\u3040-\u309f\u30a0-\u30ff\[\]【】\(\)（）]', '', safe_title)
     if safe_title == result.album_id or not safe_title:
         send_name = f"{result.album_id}.pdf"
     else:
         send_name = f"{result.album_id}_{safe_title}.pdf"
     fp = result.file_path
     if not fp:
-        logger.warning(f"[JM] 跳过发送 {send_name}: file_path 为 None")
-        return
+        raise RuntimeError(f"file_path 为 None")
     if not fp.exists():
-        logger.warning(f"[JM] 跳过发送 {send_name}: 文件不存在 {fp}")
-        return
+        raise RuntimeError(f"文件不存在: {fp}")
     file_size = fp.stat().st_size
     upload_timeout = 30 + (file_size / (50 * 1024))
+    last_error = None
     for retry in range(2):
         try:
             api = "upload_group_file" if mtype == "group" else "upload_private_file"
@@ -198,9 +206,12 @@ async def _upload_file(bot: Bot, target: int, mtype: str, result: TaskResult):
             )
             logger.info(f"[JM] ✅ 发送成功: {send_name}")
             return
-        except asyncio.TimeoutError:
+        except asyncio.TimeoutError as e:
+            last_error = e
             logger.warning(f"[JM] 发送超时 {send_name} 重试 {retry+1}/2")
             await asyncio.sleep(2)
         except Exception as e:
+            last_error = e
             logger.warning(f"[JM] 发送失败 {send_name}: {e} 重试 {retry+1}/2")
             await asyncio.sleep(2)
+    raise RuntimeError(f"发送失败（已重试2次）: {last_error}")

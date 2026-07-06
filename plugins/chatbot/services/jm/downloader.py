@@ -60,16 +60,19 @@ class JmDownloader:
             # 1. 本地查重：直接复用已有 ZIP，但仍需查询系列本关联
             existing = self.repo.find_local_zip_by_id(album_id)
             if existing:
-                logger.info(f"[JmDL] 本地已有 {existing.name}，跳过下载")
-                title, series_ids = self._fetch_album_meta(album_id)
-                return [
-                    {
-                        "id": album_id,
-                        "title": title or self._title_from_local_name(existing, album_id),
-                        "path": existing,
-                        "series_ids": series_ids,
-                    }
-                ]
+                if self._is_valid_zip(existing):
+                    logger.info(f"[JmDL] 本地已有 {existing.name}，跳过下载")
+                    title, series_ids = self._fetch_album_meta(album_id)
+                    return [
+                        {
+                            "id": album_id,
+                            "title": title or self._title_from_local_name(existing, album_id),
+                            "path": existing,
+                            "series_ids": series_ids,
+                        }
+                    ]
+                logger.warning(f"[JmDL] 本地 ZIP 损坏，删除后重新下载: {existing}")
+                existing.unlink(missing_ok=True)
 
             # 2. 远程下载
             import jmcomic
@@ -200,6 +203,15 @@ class JmDownloader:
             idx += 1
         clean_title = "_".join(parts[idx:]) if idx > 0 else stem
         return clean_title.strip("_ ") or album_id
+
+    @staticmethod
+    def _is_valid_zip(path: Path) -> bool:
+        """校验本地缓存是否为完整 ZIP。"""
+        try:
+            with zipfile.ZipFile(path, "r") as zf:
+                return zf.testzip() is None
+        except zipfile.BadZipFile:
+            return False
 
     @staticmethod
     def _zip_folder(folder_path: str, output_path: Path) -> None:

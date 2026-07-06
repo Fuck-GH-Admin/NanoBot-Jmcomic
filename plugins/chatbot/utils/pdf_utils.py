@@ -106,7 +106,7 @@ class PDFUtils:
 
                 # 统计
                 size_mb = out_pdf.stat().st_size / 1024 / 1024
-                logger.info(f"[PDFUtils] ✅ 转换完成: {out_pdf.name} | 大小: {size_mb:.2f}MB")
+                logger.info(f"[PDFUtils] 转换完成: {out_pdf.name} | 大小: {size_mb:.2f}MB")
                 return str(out_pdf)
 
         except Exception as e:

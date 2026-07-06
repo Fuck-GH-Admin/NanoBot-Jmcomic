@@ -84,7 +84,7 @@ class SendService:
                     ),
                     timeout=upload_timeout,
                 )
-                logger.info(f"[JM] ✅ 发送成功: {send_name}")
+                logger.info(f"[JM] 发送成功: {send_name}")
                 return
             except asyncio.TimeoutError as e:
                 last_error = e

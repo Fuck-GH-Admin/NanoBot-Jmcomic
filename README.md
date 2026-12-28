@@ -230,4 +230,4 @@ A: 文件名过长或包含特殊字符会导致 QQ 服务器拒绝上传。文�
 
 ## License
 
-MIT
+[MIT + NO CLAUDE (MITNC-1.0)](LICENSE)
